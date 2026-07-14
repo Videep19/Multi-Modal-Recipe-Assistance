@@ -3,13 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Recipe Finder ✨</title>
+    <title>Multi-Modal Recipe Assistant</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
     <nav class="navbar">
-        <div class="logo">🍴 Recipe Finder</div>
+        <div class="logo">Recipe Assistant</div>
         <div class="tabs">
             <button class="tab-btn active" data-target="upload-section">Generate Recipe</button>
             <button class="tab-btn" data-target="gallery-section">Gallery</button>
@@ -17,49 +17,44 @@
     </nav>
 
     <main class="container">
-        <!-- Upload Section -->
         <section id="upload-section" class="view-section active">
             <div class="upload-card glass-card">
                 <h2>Generate a New Recipe</h2>
                 <p>Upload a photo of ingredients to get a customized recipe instantly.</p>
-                
+
                 <div class="drop-zone" id="drop-zone">
-                    <span class="drop-icon">📸</span>
-                    <span class="drop-text">Drag & Drop or Click to Upload Image</span>
+                    <span class="drop-icon">Upload</span>
+                    <span class="drop-text">Drag and drop or click to upload an image</span>
                     <input type="file" id="file-input" accept="image/jpeg, image/png, image/jpg" hidden>
                 </div>
-                
+
                 <div id="image-preview-container" class="hidden">
                     <img id="image-preview" src="" alt="Preview">
-                    <button id="scan-btn" class="primary-btn">✨ Scan for Recipe</button>
+                    <button id="scan-btn" class="primary-btn">Generate Recipe</button>
                 </div>
 
                 <div id="loading-spinner" class="hidden">
                     <div class="spinner"></div>
-                    <p>Analyzing ingredients & generating recipe...</p>
+                    <p>Analyzing ingredients and generating recipe...</p>
                 </div>
 
                 <div id="error-message" class="error hidden"></div>
             </div>
 
-            <!-- Single Recipe Display -->
             <div id="generated-recipe-container" class="hidden glass-card recipe-details-card"></div>
         </section>
 
-        <!-- Gallery Section -->
         <section id="gallery-section" class="view-section hidden">
             <div class="gallery-header glass-card">
                 <h2>All Recipes</h2>
                 <p>Explore your previously generated recipes.</p>
             </div>
             <div id="gallery-grid" class="gallery-grid">
-                <!-- Recipe Cards will be injected here -->
             </div>
             <div id="gallery-error" class="error hidden"></div>
         </section>
     </main>
 
-    <!-- Modal for Full Recipe View from Gallery -->
     <div id="recipe-modal" class="modal hidden">
         <div class="modal-content glass-card">
             <span class="close-btn">&times;</span>

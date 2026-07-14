@@ -1,7 +1,11 @@
 .env
+.env.*
+!.env.example
 .venv/
 __pycache__/
 *.pyc
 uploads/
 *.log
 .server-pids.json
+.idea/
+.vscode/

@@ -1,4 +1,4 @@
-from fastapi import FastAPI, File, UploadFile, HTTPException, Request
+from fastapi import FastAPI, File, UploadFile, HTTPException
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 import os, json
@@ -12,7 +12,11 @@ import mimetypes
 # Load environment variables
 load_dotenv()
 
-app = FastAPI()
+app = FastAPI(
+    title="Multi-Modal Recipe Assistant API",
+    description="Generate recipes from ingredient images and store them in Supabase.",
+    version="1.0.0",
+)
 
 app.add_middleware(
     CORSMiddleware,
@@ -24,27 +28,33 @@ app.add_middleware(
 
 
 # Constants
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 UPLOAD_FOLDER = "uploads"
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 
-if not GEMINI_API_KEY:
-    raise ValueError("GEMINI_API_KEY environment variable is not set!")
+
+def get_required_env(name: str) -> str:
+    value = os.getenv(name)
+    if not value:
+        raise ValueError(f"{name} environment variable is not set.")
+    return value
+
+
+GEMINI_API_KEY = get_required_env("GEMINI_API_KEY")
 
 genai.configure(api_key=GEMINI_API_KEY)
 
 # Initialize Supabase client
-SUPABASE_URL = os.getenv("SUPABASE_URL")
-SUPABASE_KEY = os.getenv("SUPABASE_KEY")
+SUPABASE_URL = get_required_env("SUPABASE_URL")
+SUPABASE_KEY = get_required_env("SUPABASE_KEY")
 supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
 
 
 # Function to generate recipe
-def generate_recipe(prompt: str, pdf_uri: str):
+def generate_recipe(prompt: str, file_uri: str):
     try:
         model = genai.GenerativeModel(model_name="gemini-flash-latest")
         result = model.generate_content(
-            [prompt, pdf_uri],
+            [prompt, file_uri],
             generation_config=genai.GenerationConfig(
                 response_mime_type="application/json",
                 response_schema={
@@ -72,8 +82,9 @@ def generate_recipe(prompt: str, pdf_uri: str):
             ),
         )
         candidates = result.candidates
-        if candidates:
-            recipe_json = json.loads(candidates[0].content.parts[0].text)
+        if not candidates:
+            raise ValueError("Gemini did not return any recipe candidates.")
+        recipe_json = json.loads(candidates[0].content.parts[0].text)
         return recipe_json
     except Exception as e:
         raise HTTPException(
@@ -81,10 +92,28 @@ def generate_recipe(prompt: str, pdf_uri: str):
         )
 
 
+@app.get("/")
+async def root():
+    return {
+        "message": "Multi-Modal Recipe Assistant API",
+        "docs": "/docs",
+        "health": "/health",
+    }
+
+
+@app.get("/health")
+async def health_check():
+    return {"status": "ok"}
+
+
 # Endpoint to upload image and generate recipe
 @app.post("/upload-image")
 async def upload_image(file: UploadFile = File(...)):
+    file_path = None
     try:
+        if not file.content_type or not file.content_type.startswith("image/"):
+            raise HTTPException(status_code=400, detail="Only image uploads are supported.")
+
         # Save the uploaded file locally
         file_id = str(uuid4())
         file_path = os.path.join(UPLOAD_FOLDER, f"{file_id}_{file.filename}")
@@ -109,7 +138,6 @@ async def upload_image(file: UploadFile = File(...)):
 
         # Generate recipe
         recipe = generate_recipe(prompt, uploaded_image.uri)
-        os.remove(file_path)
 
         # Store recipe in Supabase
         data = {
@@ -130,12 +158,17 @@ async def upload_image(file: UploadFile = File(...)):
             status_code=200,
         )
 
+    except HTTPException:
+        raise
     except Exception as e:
         import traceback
         traceback.print_exc()
         raise HTTPException(
             status_code=500, detail=f"Error processing request: {str(e)}"
         )
+    finally:
+        if file_path and os.path.exists(file_path):
+            os.remove(file_path)
 
 
 @app.get("/view-recipe/{id}")
@@ -154,6 +187,8 @@ async def view_recipe(id: int):
         recipe = response.data[0]  # There should be only one record with the given ID
         return JSONResponse(content={"recipe": recipe}, status_code=200)
 
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(
             status_code=500, detail=f"Error processing request: {str(e)}"
@@ -174,6 +209,3 @@ async def view_all_recipes():
         raise HTTPException(
             status_code=500, detail=f"Error processing request: {str(e)}"
         )
-
-
-# 02bfde16-26cc-4236-8bb1-65369f2a91be - .sesskey
